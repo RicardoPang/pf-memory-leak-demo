@@ -6,24 +6,39 @@
   "scripts": {
     "deploy": "serverless deploy",
     "deploy:dev": "serverless deploy --stage dev",
-    "deploy:prod": "serverless deploy --stage prod",
+    "deploy:prod": "serverless deploy --stage prod --region ap-southeast-2",
+    "deploy:sydney": "serverless deploy --stage prod --region ap-southeast-2",
     "remove": "serverless remove",
+    "remove:prod": "serverless remove --stage prod --region ap-southeast-2",
     "invoke:local": "serverless invoke local --function memoryLeakFunction",
-    "invoke:remote": "serverless invoke --function memoryLeakFunction",
-    "logs": "serverless logs --function memoryLeakFunction --tail",
+    "invoke:remote": "serverless invoke --function memoryLeakFunction --stage prod --region ap-southeast-2",
+    "logs": "serverless logs --function memoryLeakFunction --tail --stage prod --region ap-southeast-2",
+    "logs:monitor": "serverless logs --function memoryMonitorFunction --tail --stage prod --region ap-southeast-2",
     "test": "node test-local.js",
-    "load-test": "node load-test.js"
+    "test:pressure": "node pressure-test.js",
+    "load-test": "node load-test.js",
+    "setup-aws": "chmod +x setup-aws-credentials.sh && ./setup-aws-credentials.sh"
   },
   "dependencies": {
     "aws-sdk": "^2.1490.0"
   },
   "devDependencies": {
+    "@babel/core": "^7.28.3",
+    "@babel/preset-env": "^7.28.3",
+    "autocannon": "^7.12.0",
+    "babel-loader": "^10.0.0",
     "serverless": "^3.38.0",
     "serverless-webpack": "^5.13.0",
-    "webpack": "^5.89.0",
-    "autocannon": "^7.12.0"
+    "webpack": "^5.89.0"
   },
-  "keywords": ["serverless", "aws", "lambda", "memory-leak", "cloudwatch", "monitoring"],
+  "keywords": [
+    "serverless",
+    "aws",
+    "lambda",
+    "memory-leak",
+    "cloudwatch",
+    "monitoring"
+  ],
   "author": "Memory Leak Demo",
   "license": "MIT"
 }
