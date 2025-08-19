@@ -1,0 +1,25 @@
+{
+  "name": "pf-easy-monitor",
+  "version": "1.0.0",
+  "description": "Node.js performance monitoring using easy-monitor and X-Profiler alternatives",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "start:legacy": "node legacy-easy-monitor.js",
+    "start:xprofiler": "node xprofiler-demo.js",
+    "load-test": "node load-test.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.14.2"
+  },
+  "optionalDependencies": {
+    "easy-monitor": "^2.2.8"
+  },
+  "devDependencies": {
+    "autocannon": "^7.12.0"
+  },
+  "keywords": ["memory-monitoring", "performance", "nodejs", "easy-monitor", "xprofiler"],
+  "author": "Memory Leak Demo",
+  "license": "MIT"
+}

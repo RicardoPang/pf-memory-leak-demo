@@ -1,0 +1,171 @@
+service: pf-serverless-cloudwatch
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs18.x
+  stage: ${opt:stage, 'dev'}
+  region: ${opt:region, 'us-east-1'}
+  timeout: 30
+  memorySize: 512
+  
+  environment:
+    STAGE: ${self:provider.stage}
+    REGION: ${self:provider.region}
+    
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - cloudwatch:PutMetricData
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+          Resource: '*'
+
+functions:
+  memoryLeakFunction:
+    handler: handlers/memoryLeak.handler
+    timeout: 30
+    memorySize: 512
+    events:
+      - http:
+          path: /memory-leak
+          method: post
+          cors: true
+      - http:
+          path: /memory-stats
+          method: get
+          cors: true
+          
+  memoryMonitorFunction:
+    handler: handlers/memoryMonitor.handler
+    timeout: 15
+    memorySize: 256
+    events:
+      - http:
+          path: /monitor
+          method: get
+          cors: true
+      - schedule:
+          rate: rate(5 minutes)
+          enabled: true
+          
+  loadTestFunction:
+    handler: handlers/loadTest.handler
+    timeout: 900  # 15 minutes
+    memorySize: 1024
+    events:
+      - http:
+          path: /load-test
+          method: post
+          cors: true
+
+resources:
+  Resources:
+    # CloudWatch Dashboard
+    MemoryLeakDashboard:
+      Type: AWS::CloudWatch::Dashboard
+      Properties:
+        DashboardName: ${self:service}-${self:provider.stage}-memory-monitoring
+        DashboardBody: |
+          {
+            "widgets": [
+              {
+                "type": "metric",
+                "x": 0,
+                "y": 0,
+                "width": 12,
+                "height": 6,
+                "properties": {
+                  "metrics": [
+                    ["AWS/Lambda", "Duration", "FunctionName", "${self:service}-${self:provider.stage}-memoryLeakFunction"],
+                    ["AWS/Lambda", "MemoryUtilization", "FunctionName", "${self:service}-${self:provider.stage}-memoryLeakFunction"],
+                    ["Custom/MemoryLeak", "HeapUsed", "FunctionName", "${self:service}-${self:provider.stage}-memoryLeakFunction"],
+                    ["Custom/MemoryLeak", "HeapTotal", "FunctionName", "${self:service}-${self:provider.stage}-memoryLeakFunction"]
+                  ],
+                  "period": 300,
+                  "stat": "Average",
+                  "region": "${self:provider.region}",
+                  "title": "Memory Usage Metrics"
+                }
+              },
+              {
+                "type": "metric",
+                "x": 0,
+                "y": 6,
+                "width": 12,
+                "height": 6,
+                "properties": {
+                  "metrics": [
+                    ["AWS/Lambda", "Errors", "FunctionName", "${self:service}-${self:provider.stage}-memoryLeakFunction"],
+                    ["AWS/Lambda", "Throttles", "FunctionName", "${self:service}-${self:provider.stage}-memoryLeakFunction"],
+                    ["Custom/MemoryLeak", "LeakEvents", "FunctionName", "${self:service}-${self:provider.stage}-memoryLeakFunction"]
+                  ],
+                  "period": 300,
+                  "stat": "Sum",
+                  "region": "${self:provider.region}",
+                  "title": "Error and Leak Metrics"
+                }
+              }
+            ]
+          }
+          
+    # CloudWatch Alarms
+    MemoryUsageAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-${self:provider.stage}-high-memory-usage
+        AlarmDescription: High memory usage detected
+        MetricName: MemoryUtilization
+        Namespace: AWS/Lambda
+        Statistic: Average
+        Period: 300
+        EvaluationPeriods: 2
+        Threshold: 80
+        ComparisonOperator: GreaterThanThreshold
+        Dimensions:
+          - Name: FunctionName
+            Value: ${self:service}-${self:provider.stage}-memoryLeakFunction
+            
+    MemoryLeakAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-${self:provider.stage}-memory-leak-detected
+        AlarmDescription: Memory leak events detected
+        MetricName: LeakEvents
+        Namespace: Custom/MemoryLeak
+        Statistic: Sum
+        Period: 600
+        EvaluationPeriods: 1
+        Threshold: 5
+        ComparisonOperator: GreaterThanThreshold
+        Dimensions:
+          - Name: FunctionName
+            Value: ${self:service}-${self:provider.stage}-memoryLeakFunction
+            
+    ErrorRateAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:service}-${self:provider.stage}-high-error-rate
+        AlarmDescription: High error rate detected
+        MetricName: Errors
+        Namespace: AWS/Lambda
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 2
+        Threshold: 5
+        ComparisonOperator: GreaterThanThreshold
+        Dimensions:
+          - Name: FunctionName
+            Value: ${self:service}-${self:provider.stage}-memoryLeakFunction
+
+plugins:
+  - serverless-webpack
+
+custom:
+  webpack:
+    webpackConfig: 'webpack.config.js'
+    includeModules: true
